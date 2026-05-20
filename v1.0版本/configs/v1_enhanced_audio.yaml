@@ -1,0 +1,99 @@
+model_version: v1
+
+seed: 42
+chunk_ms: 80
+context_chunks: 375
+target_chunks: 25
+stride: 5
+sample_rate: 16000
+max_train_samples: null
+max_valid_samples: null
+num_workers: 4
+
+paths:
+  project_root: ../2026_finvcup_baseline-main
+  train_audio_dir: ../finv11th_train_test_data/train/audio
+  train_text_dir: ../finv11th_train_test_data/train/text
+  train_labels_dir: ../finv11th_train_test_data/train/labels
+
+  output_root: ./outputs_v1
+  checkpoints_dir: ./outputs_v1/checkpoints
+  logs_dir: ./outputs_v1/logs
+
+  cache_root: ../.cache
+
+labels:
+  C: 0
+  T: 1
+  BC: 2
+  I: 3
+  NA: 4
+  positive_ids: [1, 2, 3]
+  multi_targets: [C, NA, I, BC, T]
+
+split:
+  valid_ratio: 0.1
+  by_conversation: true
+
+audio_encoder:
+  model_name: openai/whisper-large-v3
+  proj_dim: 512                # Whisper 每声道投影维度
+  prosody_dim: 128             # 韵律特征维度
+  final_proj_dim: 512          # 最终音频特征维度
+  freeze: true                 # Whisper 是否冻结
+  unfreeze_last_n: 0           # 解冻最后 N 层（0=全冻结）
+  tail_ratio: 0.2              # 尾部时间步比例
+  use_prosody: true            # 是否使用显式韵律特征
+  use_dual_channel: true       # 是否双声道分别编码（false=多层特征）
+
+text_encoder:
+  model_name: Qwen/Qwen3-4B
+  max_length: 256
+  freeze_backbone: true
+  proj_dim: 1024
+  tail_ratio: 0.3
+
+context_encoder:
+  vocab_size: 5
+  embed_dim: 16
+  channels: [32, 64]
+  tail_k: 50
+  # Transformer 分支配置
+  trans_d_model: 128           # Transformer hidden dim
+  trans_nhead: 4               # Attention heads
+  trans_num_layers: 2          # Transformer layers
+  trans_dim_feedforward: 256   # FFN hidden dim
+  trans_dropout: 0.1           # Transformer dropout
+  fusion_proj_dim: null        # 融合后投影维度（null=不投影）
+
+fusion_head:
+  hidden_dims: [512, 128]
+  dropout: 0.3
+
+train:
+  multi_label: true
+  pos_weight_mode: per_label
+
+  epochs: 40
+  max_steps_per_epoch: 5000
+  eval_valid_max_batches: 400
+
+  batch_size: 2
+  eval_batch_size: 4
+  log_every_steps: 20
+
+  learning_rate: 8.0e-5
+  warmup_ratio: 0.01
+  ema_decay: 0.98
+  weight_decay: 0.01
+  grad_clip_norm: 1.0
+  use_amp: true
+  gradient_accumulation_steps: 4
+  save_metric: macro_f1
+  early_stop_patience: 8
+
+env:
+  HF_HOME: ../.cache/huggingface
+  TRANSFORMERS_CACHE: ../.cache/huggingface
+  TORCH_HOME: ../.cache/torch
+  HF_ENDPOINT: https://hf-mirror.com
