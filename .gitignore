@@ -1,0 +1,6 @@
+.cache/
+*.zip
+outputs_*/
+__pycache__/
+*.pyc
+.claude/
